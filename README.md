@@ -2,8 +2,6 @@
 
 Runs the Android x86 build of Minecraft Pocket Edition 0.7.6 alpha on Linux
 by loading its `libminecraftpe.so` with a custom loader and shim libraries.
-See [PLAN.md](PLAN.md) for the full plan and findings, and
-[docs/re-notes.md](docs/re-notes.md) for reverse-engineering notes.
 
 No Mojang code or assets are in this repository. You need your own APK
 (`70007060`, x86).
@@ -49,18 +47,16 @@ seed) opens the game's edit screen; type, then Enter or Done. `MCPE_TOUCH=1` swi
 original touch controls (on-screen D-pad, mouse = finger).
 Worlds and options are saved in `userdata/` (override with `MCPE_DATA`).
 
-Options menu: the touch-only settings (lefty, touch, split controls, D-pad
-size, vibration) and the Realms login are hidden. Added:
+Added options:
 
 - Controls: Toggle Sneak (press Shift once to sneak, again to stop; flying
   still sinks while Shift is held), Raw Mouse Input (no desktop mouse
   acceleration; on by default), Key Bindings (click a key's switch, then
   press the new key; Esc cancels; a key already in use swaps over).
-- Graphics: FOV (30–110, normal 70), GUI Scale (Auto or 1–4, applied when
-  Options closes), View Bobbing, VSync, Max FPS (30–240 or Unlimited).
+- Graphics: FOV (30–110, normal 70), GUI Scale (Recommended auto or 4), View Bobbing, VSync, Max FPS (30–240 or Unlimited). recommended is vsync on with unlimited FPS
 
 These are kept in `games/com.mojang/minecraftpe/options_pc.txt` (the game
-saves only its own options). There is no sprint in 0.7.6.
+saves only its own options).
 
 LAN multiplayer: in a world, other players on the network (other copies of
 this port, or Android/iOS 0.7.6) see it in their Play list, "World on wifi"
@@ -81,9 +77,6 @@ Debug options (environment variables):
 
 `./build/mcpe-loader --dump-vtables mcpe076` prints the platform/app vtables.
 
-Ghidra: `tools/ghidra/import.sh` builds the project (`ghidra/mcpe076`),
-`tools/ghidra/decompile.sh out.c android_main 0xd4ba0 refs:_wasPressed`
-decompiles without opening the GUI.
 
 ## Layout
 
@@ -97,4 +90,13 @@ decompiles without opening the GUI.
 | `tools/` | helper scripts |
 | `docs/` | RE notes |
 
-Ghidra project lives in `ghidra/` (ignored by git). Launch Ghidra with `ghidra`.
+## Quick word
+
+This project is by no means finished and is just a test of what is possible in terms of reverse engineering a game nowadays. I hope I made it possible for people to enjoy this otherwise nostalgic childhood mobile game.
+
+## To-do list
+
+- fix gui scaling in menu's
+- fix screen tearing/artifects when no vsync is applied.
+- windows version
+- standalone server???
