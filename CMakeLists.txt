@@ -60,6 +60,8 @@ add_executable(mcpe-loader
   src/loader/elf_patch.cpp
   src/loader/hook.cpp
   src/loader/input.cpp
+  src/loader/menu_scroll.cpp
+  src/loader/options_menu.cpp
   src/loader/overlay.cpp
   src/loader/platform.cpp
   src/loader/png.cpp)

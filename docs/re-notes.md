@@ -113,6 +113,28 @@ GOT base (EBX) = `.got.plt` = 0x44eb94.
   (fly up/down), set only by TouchscreenInput; the loader wraps
   `KeyboardInput::tick` (own vtable copy) to set them from jump/sneak.
   KeyboardInput key 6 (craft, code 109) calls `player->startCrafting` (vt +0x228).
+- Options screen: `OptionsScreen::generateOptionScreens` (0x134b20) builds 4
+  `OptionsPane`s (0x4c bytes, pushed to `screen+0x6c`); groups come from
+  `OptionsPane::createOptionsGroup(std::string)`, items via group vtable +0x48
+  `(Options::Option*, Minecraft*)`. The loader replaces it. Option bools:
+  invert 0xc, view bobbing 0x14, anaglyph 0x15, limit framerate 0x16 (never
+  read by the game; the loader maps it to vsync), graphics 0x17, AO 0x18,
+  lefty 0x1a, vibrate 0x1b, hide gui 0xec, third person 0xed, server visible
+  0x104, joypad 0x105, use touchscreen 0x106, fancy skies 0x107, animate
+  0x108. View bobbing and limit framerate are not written to options.txt.
+  GUI scale is chosen from the width in `Minecraft::setSize`; pixels per mm
+  only sizes the touch controls. `options.limitFramerate` has no en_US label.
+- Scrolling: `ScrollingPane` (options, inventory, crafting, chest, furnace,
+  armor) offset `+0xe4/+0xe8` (<= 0), limits `+0x12c/+0x130` are written only
+  by `beginTracking` as view (`+0x16c/+0x170`) minus content (`+0x1e8/+0x1ec`,
+  set by `adjustContentSize`); `snapContentOffsetToBounds` clamps with them.
+  All option tabs tick, only the visible one renders (`ScrollingPane::render`
+  0x10b930, prologue has a `call __x86.get_pc_thunk.bx`). World and LAN lists
+  are `RolledSelectionList`s: pos `+0x30`, item size `+0x14`.
+- Network: platform slot 18 `isNetworkEnabled` gates RakNet. Sockets go straight
+  to glibc (same constants on x86). Join by address is PlayScreen Edit (+0xb8)
+  > External (+0x70) > `AddExternalServerScreen`; servers saved by
+  `ExternalServerFile`.
 - Picking in non-touch mode uses the screen centre; `Gui::renderDebugInfo`
   (0x112f50) exists but is never called.
 - Drop: `FillingContainer::dropSlot(slot, onlyClear, randomly)`;

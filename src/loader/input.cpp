@@ -1,6 +1,7 @@
 #include "input.h"
 
 #include "hook.h"
+#include "menu_scroll.h"
 
 #include <cstdio>
 #include <cstring>
@@ -331,6 +332,11 @@ void GameInput::handle_game_key(const SDL_KeyboardEvent &k)
         if (sym == SDLK_F3) { show_debug_ = !show_debug_; return; }
         if (sym == SDLK_F2) { want_screenshot_ = true; return; }
         if (sym == SDLK_F1) { app_[off::mc_hideGui] ^= 1; return; }
+        if (sym == SDLK_F11 && window_) {
+            bool full = SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN;
+            SDL_SetWindowFullscreen(window_, full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+            return;
+        }
     }
     // Esc = Android back button: App::handleBack(bool isDown)
     if (sym == SDLK_ESCAPE) {
@@ -448,9 +454,10 @@ void GameInput::handle(const SDL_Event &e, float sx, float sy)
 
     case SDL_MOUSEWHEEL:
         // Minecraft::tickInput: wheel event -> Inventory::selectSlot(sel - dy)
-        if (in_game() && e.wheel.y != 0) {
+        if (e.wheel.y != 0) {
             int y = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
-            mouse_feed_(kActionWheel, 0, 0, 0, 0, (short)(y > 0 ? 1 : -1));
+            if (in_game()) mouse_feed_(kActionWheel, 0, 0, 0, 0, (short)(y > 0 ? 1 : -1));
+            else if (screen()) menu_scroll::wheel(y);
         }
         break;
 
@@ -465,8 +472,9 @@ void GameInput::handle(const SDL_Event &e, float sx, float sy)
     }
 }
 
-void GameInput::frame(SDL_Window *)
+void GameInput::frame(SDL_Window *window)
 {
+    window_ = window;
     if (touch_mode_) return;
     if (swallow_text_frames_ > 0) swallow_text_frames_--;
     if (close_chat_at_ && SDL_TICKS_PASSED(SDL_GetTicks(), close_chat_at_)) {

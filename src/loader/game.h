@@ -56,6 +56,8 @@ constexpr size_t mc_hitX = 0xc68, mc_hitY = 0xc6c, mc_hitZ = 0xc70, mc_hitFace =
 // ---- Options: settings ----
 constexpr size_t opt_sensitivity = 0x08;       // float 0..1 (Minecraft+0x44)
 constexpr size_t opt_invertMouse = 0x0c;       // bool (Minecraft+0x48)
+constexpr size_t opt_viewBobbing = 0x14;       // bool
+constexpr size_t opt_limitFramerate = 0x16;    // bool, unused by the game: the loader turns on vsync
 
 // ---- Options: key bindings (int key code; KeyMapping is 8 bytes) ----
 constexpr size_t opt_keyUp = 0x20, opt_keyLeft = 0x28, opt_keyDown = 0x30, opt_keyRight = 0x38;

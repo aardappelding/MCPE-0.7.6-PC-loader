@@ -71,6 +71,12 @@ BinaryBlob p_readAssetFile(LinuxPlatform *self, const GameString *name)
         fprintf(stderr, "[platform] readAssetFile: missing %s\n", name->p);
         return b;
     }
+    // Labels for options the game has but never shows (see options_menu.cpp)
+    std::string name_s = name->p;
+    if (name_s.size() > 5 && name_s.compare(name_s.size() - 5, 5, ".lang") == 0) {
+        static const char extra[] = "\noptions.limitFramerate=Limit Framerate (VSync)\n";
+        file.insert(file.end(), extra, extra + sizeof extra - 1);
+    }
     b.data = new unsigned char[file.size() ? file.size() : 1];
     memcpy(b.data, file.data(), file.size());
     b.size = (int)file.size();
@@ -81,7 +87,7 @@ void p_playSound(LinuxPlatform *, const GameString *, float, float) {}
 int p_getScreenWidth(LinuxPlatform *self) { return self->width; }
 int p_getScreenHeight(LinuxPlatform *self) { return self->height; }
 float p_getPixelsPerMillimeter(LinuxPlatform *self) { return self->pixels_per_mm; }
-bool p_isNetworkEnabled(LinuxPlatform *, bool) { return false; }
+bool p_isNetworkEnabled(LinuxPlatform *, bool) { return getenv("MCPE_NO_NETWORK") == nullptr; }
 void p_finish(LinuxPlatform *self) { self->want_finish = true; }
 bool p_supportsTouchscreen(LinuxPlatform *self) { return self->touchscreen; }
 void p_showKeyboard(LinuxPlatform *self) { self->keyboardVisible = true; }

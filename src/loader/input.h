@@ -84,6 +84,7 @@ private:
     bool destroy_held_ = false, use_held_ = false;
     Uint32 next_use_repeat_ = 0;
     bool grabbed_ = false;
+    SDL_Window *window_ = nullptr;
     int look_dx_ = 0, look_dy_ = 0; // relative motion since the last frame
     bool focused_ = true;
     bool was_in_game_ = false;

@@ -39,11 +39,24 @@ Controls (PC style; the mouse is captured while playing):
 | Q / Ctrl+Q | drop one / the whole stack |
 | Esc | pause menu, back in menus |
 | F1 / F2 / F3 | hide HUD / screenshot to `userdata/screenshots/` / debug info |
+| F11 | fullscreen on/off |
 
-In menus the mouse clicks like a touch. Clicking a text field (world name,
+In menus the mouse clicks like a touch, dragging scrolls, and the wheel scrolls
+lists (worlds, options, inventory, crafting, chests). Clicking a text field (world name,
 seed) opens the game's edit screen; type, then Enter or Done. `MCPE_TOUCH=1` switches back to the
 original touch controls (on-screen D-pad, mouse = finger).
 Worlds and options are saved in `userdata/` (override with `MCPE_DATA`).
+
+Options menu: the touch-only settings (lefty, touch, split controls, D-pad
+size, vibration) and the Realms login are hidden. Graphics gains View Bobbing
+and Limit Framerate (vsync); those two are kept in
+`games/com.mojang/minecraftpe/options_pc.txt` because the game does not save them.
+
+LAN multiplayer: in a world, other players on the network (other copies of
+this port, or Android/iOS 0.7.6) see it in their Play list, "World on wifi"
+(Options > Game > Local server multiplayer must be on). To join by address:
+Play > Edit (top right) > External, enter the address and port 19132, Add
+Server, then click it in the list. `MCPE_NO_NETWORK=1` turns networking off.
 
 Debug options (environment variables):
 
@@ -52,8 +65,9 @@ Debug options (environment variables):
 | `MCPE_SCREENSHOT=N:file.png` | save frame N as PNG |
 | `MCPE_EXIT_AFTER=N` | quit after N frames |
 | `MCPE_CLICK=N:x:y[,N:x:y...]` | inject left clicks (window coords) |
-| `MCPE_SCRIPT=N:action[:args];...` | scripted input: `kd`/`ku`/`key` KEY, `ld`/`lu`/`rd`/`ru`, `click:X:Y`, `look:DX:DY`, `wheel:N`, `text:STRING`, `shot:FILE` (see `main.cpp`) |
+| `MCPE_SCRIPT=N:action[:args];...` | scripted input: `kd`/`ku`/`key` KEY, `ld`/`lu`/`rd`/`ru`, `click:X:Y`, `look:DX:DY`, `wheel:N`, `md`/`mu`/`mv:X:Y` (mouse down/up/move), `text:STRING`, `shot:FILE` (see `main.cpp`) |
 | `MCPE_TOUCH=1` | touch UI and controls instead of keyboard/mouse |
+| `MCPE_DEBUG_SCROLL=1` | print what the mouse wheel scrolls in menus |
 
 `./build/mcpe-loader --dump-vtables mcpe076` prints the platform/app vtables.
 

@@ -103,10 +103,14 @@ never by name, to avoid binding to themselves.
          sneak, break, place, wheel/1-9, E, Q, Esc; F3 overlay + crosshair.
          MCPE_TOUCH=1 keeps touch emulation. Typing (SDL text →
          `Keyboard::_inputText`), chat (T, /), touch inventory with crafting
-         on E, fly up/down. TODO: save on window close.
+         on E, fly up/down. Quit to title saves the world.
+   - [x] menus (2026-12-18): touch-only options hidden, View Bobbing and
+         Limit Framerate (vsync) added, mouse wheel scrolls lists, F11 fullscreen.
+   - [x] LAN multiplayer (2026-12-18): `isNetworkEnabled` true; host, LAN
+         discovery and join (list and External 127.0.0.1) work between two copies.
    - [~] sound: OpenSL shim mixer + SDL audio; UI click verified not to crash,
          in-game sounds untested by ear
-6. Later: replace pieces with native rebuilt code (Approach B), multiplayer, Windows.
+6. Later: replace pieces with native rebuilt code (Approach B), Windows.
 
 ## References
 

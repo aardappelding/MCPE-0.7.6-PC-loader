@@ -14,6 +14,8 @@
 #include "elf_patch.h"
 #include "game.h"
 #include "input.h"
+#include "menu_scroll.h"
+#include "options_menu.h"
 #include "overlay.h"
 #include "platform.h"
 #include "png.h"
@@ -288,6 +290,8 @@ void on_swap()
 //   N:ld / N:lu           left button down / up at the window centre
 //   N:rd / N:ru           right button down / up
 //   N:click:X:Y           left click at window coordinates
+//   N:md:X:Y / N:mu:X:Y   left button down / up at window coordinates
+//   N:mv:X:Y              mouse move to window coordinates (button state kept)
 //   N:look:DX:DY          relative mouse motion
 //   N:wheel:N             mouse wheel (positive = up)
 //   N:text:STRING         typed text (SDL_TEXTINPUT; no ':' or ';')
@@ -359,6 +363,21 @@ void run_script(const std::vector<ScriptStep> &script, long frame, int w, int h)
             SDL_GetWindowSize(g_window, &ww, &wh);
             ev.button.x = a[0] == 'c' ? atoi(st.a.c_str()) : ww / 2;
             ev.button.y = a[0] == 'c' ? atoi(st.b.c_str()) : wh / 2;
+        } else if (a == "md" || a == "mu") { // mouse button down / up at X:Y
+            ev.type = a == "md" ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+            ev.button.button = SDL_BUTTON_LEFT;
+            ev.button.state = a == "md" ? SDL_PRESSED : SDL_RELEASED;
+            ev.button.x = atoi(st.a.c_str());
+            ev.button.y = atoi(st.b.c_str());
+        } else if (a == "mv") { // absolute mouse move to X:Y
+            ev.type = SDL_MOUSEMOTION;
+            ev.motion.x = atoi(st.a.c_str());
+            ev.motion.y = atoi(st.b.c_str());
+            static int lx, ly;
+            ev.motion.xrel = ev.motion.x - lx;
+            ev.motion.yrel = ev.motion.y - ly;
+            lx = ev.motion.x;
+            ly = ev.motion.y;
         } else if (a == "look") {
             ev.type = SDL_MOUSEMOTION;
             ev.motion.xrel = atoi(st.a.c_str());
@@ -377,6 +396,56 @@ void run_script(const std::vector<ScriptStep> &script, long frame, int w, int h)
         }
         SDL_PushEvent(&ev);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Options the game has but does not save (shown by options_menu.cpp):
+// kept in options_pc.txt next to the game's options.txt.
+// ---------------------------------------------------------------------------
+struct PcOption { const char *key; size_t offset; bool default_value; };
+const PcOption kPcOptions[] = {
+    {"gfx_viewbobbing", off::opt_viewBobbing, true},
+    {"gfx_limitframerate", off::opt_limitFramerate, true},
+};
+
+std::string pc_options_path(const std::string &data_dir)
+{
+    return data_dir + "/games/com.mojang/minecraftpe/options_pc.txt";
+}
+
+void load_pc_options(unsigned char *opts, const std::string &path)
+{
+    for (const PcOption &o : kPcOptions) opts[o.offset] = o.default_value;
+    FILE *f = fopen(path.c_str(), "r");
+    if (!f) return;
+    char line[128];
+    while (fgets(line, sizeof line, f)) {
+        char *colon = strchr(line, ':');
+        if (!colon) continue;
+        *colon = 0;
+        for (const PcOption &o : kPcOptions)
+            if (strcmp(line, o.key) == 0) opts[o.offset] = atoi(colon + 1) != 0;
+    }
+    fclose(f);
+}
+
+// Saves when a value changed since the last call.
+void save_pc_options(const unsigned char *opts, const std::string &path)
+{
+    static unsigned char last[sizeof kPcOptions / sizeof kPcOptions[0]];
+    static bool first = true;
+    bool changed = first;
+    for (size_t i = 0; i < sizeof kPcOptions / sizeof kPcOptions[0]; i++)
+        if (opts[kPcOptions[i].offset] != last[i]) changed = true;
+    if (!changed) return;
+    if (!first) {
+        if (FILE *f = fopen(path.c_str(), "w")) {
+            for (const PcOption &o : kPcOptions) fprintf(f, "%s:%d\n", o.key, opts[o.offset] ? 1 : 0);
+            fclose(f);
+        }
+    }
+    first = false;
+    for (size_t i = 0; i < sizeof kPcOptions / sizeof kPcOptions[0]; i++) last[i] = opts[kPcOptions[i].offset];
 }
 
 void set_egl_window(int w, int h)
@@ -487,6 +556,7 @@ int main(int argc, char **argv)
     g_touch_mode = getenv("MCPE_TOUCH") && atoi(getenv("MCPE_TOUCH"));
     platform->touchscreen = g_touch_mode;
     if (!GameInput::install_hooks(game, g_touch_mode)) return 1;
+    if (!g_touch_mode && !options_menu::install(game)) fprintf(stderr, "options menu: not replaced\n");
 
     // ---- NinecraftApp, set up the way android_main does ----
     auto op_new = reinterpret_cast<void *(*)(size_t)>(game.sym("_Znwj"));
@@ -510,6 +580,7 @@ int main(int argc, char **argv)
     printf("NinecraftApp::init()\n");
     GameLib::vcall<void>(app, off::vt_init);
     app[off::App_inited] = 1;
+    if (!g_touch_mode) load_pc_options(app + off::mc_options, pc_options_path(data_dir));
     GameLib::vcall<void, int, int>(app, off::vt_setSize, win_w, win_h);
     printf("entering main loop (data: %s)\n", data_dir.c_str());
 
@@ -524,6 +595,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "overlay: missing game symbols\n");
         return 1;
     }
+    if (!g_touch_mode && !menu_scroll::install(game, app)) fprintf(stderr, "menu scroll: not installed\n");
     g_app = app;
     g_input = &input;
     g_overlay = &overlay;
@@ -579,6 +651,14 @@ int main(int argc, char **argv)
             }
         }
         input.frame(g_window);
+        if (!g_touch_mode) save_pc_options(app + off::mc_options, pc_options_path(data_dir));
+        // Options > Graphics > Limit framerate: the game ignores it; use vsync
+        static int vsync = -1;
+        int want_vsync = app[off::mc_options + off::opt_limitFramerate] ? 1 : 0;
+        if (want_vsync != vsync) {
+            vsync = want_vsync;
+            if (SDL_GL_SetSwapInterval(vsync) != 0) fprintf(stderr, "vsync: %s\n", SDL_GetError());
+        }
         GameLib::vcall<void>(app, off::vt_update); // renders and calls eglSwapBuffers
         g_sl_pump();                               // finished-sound callbacks
         if (GameLib::vcall<bool>(app, off::vt_wantToQuit) || platform->want_finish) running = false;
