@@ -106,6 +106,8 @@ never by name, to avoid binding to themselves.
          on E, fly up/down. Quit to title saves the world.
    - [x] menus (2026-12-18): touch-only options hidden, View Bobbing and
          Limit Framerate (vsync) added, mouse wheel scrolls lists, F11 fullscreen.
+   - [x] PC options (2026-12-19): FOV, GUI scale, max FPS, toggle sneak,
+         raw mouse, key bindings (settings.cpp, tweaks.cpp, options_menu.cpp).
    - [x] LAN multiplayer (2026-12-18): `isNetworkEnabled` true; host, LAN
          discovery and join (list and External 127.0.0.1) work between two copies.
    - [~] sound: OpenSL shim mixer + SDL audio; UI click verified not to crash,

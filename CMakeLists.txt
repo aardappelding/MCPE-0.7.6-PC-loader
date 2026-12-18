@@ -64,7 +64,9 @@ add_executable(mcpe-loader
   src/loader/options_menu.cpp
   src/loader/overlay.cpp
   src/loader/platform.cpp
-  src/loader/png.cpp)
+  src/loader/png.cpp
+  src/loader/settings.cpp
+  src/loader/tweaks.cpp)
 target_compile_options(mcpe-loader PRIVATE -Wall -Wextra)
 target_link_libraries(mcpe-loader PRIVATE SDL2::SDL2 ZLIB::ZLIB -l:libGL.so.1 dl)
 add_dependencies(mcpe-loader ${ALL_SHIMS})

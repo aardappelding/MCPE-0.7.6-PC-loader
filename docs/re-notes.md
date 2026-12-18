@@ -124,6 +124,24 @@ GOT base (EBX) = `.got.plt` = 0x44eb94.
   0x108. View bobbing and limit framerate are not written to options.txt.
   GUI scale is chosen from the width in `Minecraft::setSize`; pixels per mm
   only sizes the touch controls. `options.limitFramerate` has no en_US label.
+- Option widgets: `Options::Option` is 12 bytes {int type (0 toggle,
+  1 progress slider, 2 text box, 3 step slider); std::string captionId; ?}.
+  `OptionsGroup::addOptionItem` picks the widget from the type; widgets read
+  and write through Options getBooleanValue / getProgressValue (+ min/max) /
+  getIntValue + getValues (step list) / set(float|int) / toggle, all of which
+  compare the Option pointer with the game's own list. The label is
+  `Options::getDescription(opt, I18n::get(captionId))`. All but getValues
+  start with a pc-thunk call (ebx or ecx); getValues and getDescription return
+  by hidden pointer and pop it (`ret $4`). The loader's own Option objects are
+  copies of game ones of the same type, answered by wrapping those functions.
+- FOV: `GameRenderer::getFov(float, bool)` (0x1671e0) returns degrees (70 base).
+- GUI scale: `Minecraft::setSize` (0xe85b0) writes `Gui::GuiScale` and
+  `Gui::InvGuiScale` from the width (<400, <800, <1000, else by pixel density),
+  then `createConfig(mc)` (Config is 0x30 bytes, returned by hidden pointer) ->
+  `Gui::onConfigChanged`, `Screen::setSize(w*inv, h*inv)` + screen vt +0x10,
+  input holder vt +0x08. Changing the size rebuilds the open screen.
+- Keys: closing a screen releases the keys, so movement keys still held are
+  pressed again ~120 ms later.
 - Scrolling: `ScrollingPane` (options, inventory, crafting, chest, furnace,
   armor) offset `+0xe4/+0xe8` (<= 0), limits `+0x12c/+0x130` are written only
   by `beginTracking` as view (`+0x16c/+0x170`) minus content (`+0x1e8/+0x1ec`,

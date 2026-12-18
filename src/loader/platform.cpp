@@ -74,7 +74,8 @@ BinaryBlob p_readAssetFile(LinuxPlatform *self, const GameString *name)
     // Labels for options the game has but never shows (see options_menu.cpp)
     std::string name_s = name->p;
     if (name_s.size() > 5 && name_s.compare(name_s.size() - 5, 5, ".lang") == 0) {
-        static const char extra[] = "\noptions.limitFramerate=Limit Framerate (VSync)\n";
+        static const char extra[] = "\noptions.limitFramerate=VSync\n"
+                                    "options.group.keys=Key Bindings\n";
         file.insert(file.end(), extra, extra + sizeof extra - 1);
     }
     b.data = new unsigned char[file.size() ? file.size() : 1];

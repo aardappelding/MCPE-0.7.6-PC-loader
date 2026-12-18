@@ -2,6 +2,7 @@
 
 #include "hook.h"
 #include "menu_scroll.h"
+#include "settings.h"
 
 #include <cstdio>
 #include <cstring>
@@ -235,17 +236,36 @@ void GameInput::touch(char button, char state, short x, short y, short dx, short
 // ---------------------------------------------------------------------------
 // Game actions
 // ---------------------------------------------------------------------------
-void GameInput::set_movement_key(SDL_Keycode sym, bool down)
+// The game's key for a movement action (its Options hold Android key codes)
+static size_t movement_option(settings::Action a)
 {
-    size_t opt = 0;
-    switch (sym) {
-    case SDLK_w: opt = off::opt_keyUp; break;
-    case SDLK_s: opt = off::opt_keyDown; break;
-    case SDLK_a: opt = off::opt_keyLeft; break;
-    case SDLK_d: opt = off::opt_keyRight; break;
-    case SDLK_SPACE: opt = off::opt_keyJump; break;
-    case SDLK_LSHIFT: case SDLK_RSHIFT: opt = off::opt_keySneak; break;
-    default: return;
+    switch (a) {
+    case settings::Forward: return off::opt_keyUp;
+    case settings::Back: return off::opt_keyDown;
+    case settings::Left: return off::opt_keyLeft;
+    case settings::Right: return off::opt_keyRight;
+    case settings::Jump: return off::opt_keyJump;
+    case settings::Sneak: return off::opt_keySneak;
+    default: return 0;
+    }
+}
+
+bool GameInput::flying() const
+{
+    auto *p = static_cast<unsigned char *>(player());
+    return p && p[off::player_flying];
+}
+
+void GameInput::set_movement_key(SDL_Scancode sc, bool down)
+{
+    settings::Action a = settings::action_for(sc);
+    size_t opt = movement_option(a);
+    if (!opt) return;
+    if (a == settings::Sneak && settings::get().toggle_sneak && !flying()) {
+        if (!down) return; // toggle on press (flying: hold Shift to sink, as before)
+        sneak_toggled_ = !sneak_toggled_;
+        feed_key(option_key(opt), sneak_toggled_);
+        return;
     }
     feed_key(option_key(opt), down);
 }
@@ -326,6 +346,22 @@ void GameInput::handle_game_key(const SDL_KeyboardEvent &k)
 {
     bool down = k.type == SDL_KEYDOWN;
     SDL_Keycode sym = k.keysym.sym;
+    SDL_Scancode sc = k.keysym.scancode;
+    using settings::action_for;
+
+    // Options > Controls > Key Bindings waits for a key
+    if (settings::capturing() != settings::ActionCount) {
+        if (down && !k.repeat) {
+            settings::finish_capture(sym == SDLK_ESCAPE ? SDL_SCANCODE_UNKNOWN : sc);
+            swallow_text_frames_ = 2;
+            swallow_key_up_ = sc; // the game acts on Esc when it is released
+        }
+        return;
+    }
+    if (!down && sc == swallow_key_up_) {
+        swallow_key_up_ = SDL_SCANCODE_UNKNOWN;
+        return;
+    }
 
     // Keys that work everywhere
     if (down && !k.repeat) {
@@ -357,7 +393,7 @@ void GameInput::handle_game_key(const SDL_KeyboardEvent &k)
     }
     // E: open the inventory in game; close inventory/container screens
     // (other screens may have a text box that wants the letter)
-    if (sym == SDLK_e) {
+    if (action_for(sc) == settings::Inventory) {
         if (!down || k.repeat) return;
         if (in_game()) {
             open_inventory();
@@ -372,20 +408,21 @@ void GameInput::handle_game_key(const SDL_KeyboardEvent &k)
     if (!in_game()) return;
 
     // T: chat; "/": chat starting with "/" (its text event is kept)
-    if (down && !k.repeat && (sym == SDLK_t || sym == SDLK_SLASH)) {
+    settings::Action act = action_for(sc);
+    if (down && !k.repeat && (act == settings::Chat || act == settings::Command)) {
         set_screen_(app_ + off::mc_screenChooser, off::screen_chat);
-        if (sym == SDLK_t) swallow_text_frames_ = 2;
+        if (act == settings::Chat) swallow_text_frames_ = 2;
         return;
     }
 
     if (k.repeat) return;
-    set_movement_key(sym, down);
+    set_movement_key(sc, down);
     if (!down) return;
     if (sym >= SDLK_1 && sym <= SDLK_9) {
         int slot = sym - SDLK_1;
         int usable = *field<int>(app_ + off::mc_gui, off::gui_numSlots) - 1; // last one is "..."
         if (slot < usable) select_slot_(*field<void *>(player(), off::player_inventory), slot);
-    } else if (sym == SDLK_q) {
+    } else if (act == settings::Drop) {
         drop_selected((k.keysym.mod & KMOD_CTRL) != 0);
     }
 }
@@ -472,6 +509,23 @@ void GameInput::handle(const SDL_Event &e, float sx, float sy)
     }
 }
 
+// Raw Mouse Input on: SDL's relative mode reads unaccelerated motion (X11:
+// XInput2 raw events; Wayland: the unaccelerated relative pointer). Off:
+// the desktop's pointer speed/acceleration applies (X11: SDL warps the
+// cursor and reads normal motion; Wayland: system scale hint).
+void GameInput::apply_raw_mouse()
+{
+    int raw = settings::get().raw_mouse ? 1 : 0;
+    if (raw == raw_mouse_) return;
+    raw_mouse_ = raw;
+    SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_MODE_WARP, raw ? "0" : "1");
+    SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, raw ? "0" : "1");
+    if (grabbed_) { // the hints are read when relative mode starts
+        SDL_SetRelativeMouseMode(SDL_FALSE);
+        SDL_SetRelativeMouseMode(SDL_TRUE);
+    }
+}
+
 void GameInput::frame(SDL_Window *window)
 {
     window_ = window;
@@ -489,10 +543,25 @@ void GameInput::frame(SDL_Window *window)
     // Leaving the game (screen opened): drop held keys. Coming back: re-press
     // movement keys that are still physically held.
     if (was_in_game_ && !ig) release_held_keys();
-    if (!was_in_game_ && ig) {
+    // (a little later: closing the screen releases the keys again)
+    if (!was_in_game_ && ig) repress_at_ = SDL_GetTicks() + 120;
+    if (!ig) repress_at_ = 0;
+    if (repress_at_ && SDL_TICKS_PASSED(SDL_GetTicks(), repress_at_)) {
+        repress_at_ = 0;
         const Uint8 *ks = SDL_GetKeyboardState(nullptr);
-        for (SDL_Keycode sym : {SDLK_w, SDLK_a, SDLK_s, SDLK_d, SDLK_SPACE, SDLK_LSHIFT})
-            if (ks[SDL_GetScancodeFromKey(sym)]) set_movement_key(sym, true);
+        const settings::Settings &s = settings::get();
+        for (int a = settings::Forward; a <= settings::Sneak; a++) {
+            if (a == settings::Sneak && s.toggle_sneak && !flying()) {
+                if (sneak_toggled_) feed_key(option_key(off::opt_keySneak), true);
+                continue;
+            }
+            if (ks[s.keys[a]]) feed_key(option_key(movement_option((settings::Action)a)), true);
+        }
+    }
+    // Toggle sneak does not carry into flying (Shift sinks there)
+    if (ig && sneak_toggled_ && (!settings::get().toggle_sneak || flying())) {
+        sneak_toggled_ = false;
+        feed_key(option_key(off::opt_keySneak), false);
     }
     was_in_game_ = ig;
 
@@ -504,6 +573,7 @@ void GameInput::frame(SDL_Window *window)
 
     // Capture the cursor while playing (the game grabs on setScreen(null)).
     bool want = ig && focused_ && *field<bool>(app_, off::mc_mouseGrabbed);
+    apply_raw_mouse();
     if (want != grabbed_) {
         SDL_SetRelativeMouseMode(want ? SDL_TRUE : SDL_FALSE);
         grabbed_ = want;

@@ -36,7 +36,9 @@ private:
     void feed_key(int key, bool down);
     int option_key(size_t opt) const;
     void handle_game_key(const SDL_KeyboardEvent &k);
-    void set_movement_key(SDL_Keycode sym, bool down);
+    void set_movement_key(SDL_Scancode sc, bool down);
+    bool flying() const;
+    void apply_raw_mouse();
     void release_held_keys();
     void drop_selected(bool whole_stack);
     void open_inventory();
@@ -84,6 +86,10 @@ private:
     bool destroy_held_ = false, use_held_ = false;
     Uint32 next_use_repeat_ = 0;
     bool grabbed_ = false;
+    bool sneak_toggled_ = false;
+    Uint32 repress_at_ = 0;         // back in game: press movement keys still held
+    SDL_Scancode swallow_key_up_ = SDL_SCANCODE_UNKNOWN; // release of the key that ended a binding capture    // Toggle Sneak: sneaking until the key is pressed again
+    int raw_mouse_ = -1;            // the Raw Mouse Input setting the SDL hints were set for
     SDL_Window *window_ = nullptr;
     int look_dx_ = 0, look_dy_ = 0; // relative motion since the last frame
     bool focused_ = true;

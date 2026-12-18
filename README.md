@@ -24,7 +24,9 @@ cmake --build --preset debug
 ./build/mcpe-loader mcpe076
 ```
 
-Controls (PC style; the mouse is captured while playing):
+Controls (PC style; the mouse is captured while playing; the keys for
+moving, jump, sneak, inventory, drop and chat can be changed in Options >
+Controls > Key Bindings):
 
 | Input | Action |
 |---|---|
@@ -48,9 +50,17 @@ original touch controls (on-screen D-pad, mouse = finger).
 Worlds and options are saved in `userdata/` (override with `MCPE_DATA`).
 
 Options menu: the touch-only settings (lefty, touch, split controls, D-pad
-size, vibration) and the Realms login are hidden. Graphics gains View Bobbing
-and Limit Framerate (vsync); those two are kept in
-`games/com.mojang/minecraftpe/options_pc.txt` because the game does not save them.
+size, vibration) and the Realms login are hidden. Added:
+
+- Controls: Toggle Sneak (press Shift once to sneak, again to stop; flying
+  still sinks while Shift is held), Raw Mouse Input (no desktop mouse
+  acceleration; on by default), Key Bindings (click a key's switch, then
+  press the new key; Esc cancels; a key already in use swaps over).
+- Graphics: FOV (30–110, normal 70), GUI Scale (Auto or 1–4, applied when
+  Options closes), View Bobbing, VSync, Max FPS (30–240 or Unlimited).
+
+These are kept in `games/com.mojang/minecraftpe/options_pc.txt` (the game
+saves only its own options). There is no sprint in 0.7.6.
 
 LAN multiplayer: in a world, other players on the network (other copies of
 this port, or Android/iOS 0.7.6) see it in their Play list, "World on wifi"

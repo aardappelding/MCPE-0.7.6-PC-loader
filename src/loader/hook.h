@@ -13,7 +13,8 @@ bool hook_replace(uintptr_t target, void *replacement);
 // do not depend on their address (check with objdump) and be >= 5.
 // Exception: `pc_thunk_call_at` is the offset of a `call __x86.get_pc_thunk.bx`
 // inside them (-1: none); the stub loads the address after it into %ebx
-// instead, which is what the thunk would have produced at the original.
+// instead, which is what the thunk would have produced at the original (any
+// register: it is read from the thunk's mov (%esp),%reg).
 void *hook_trampoline(uintptr_t target, size_t prologue_len, void *replacement, int pc_thunk_call_at = -1);
 
 // Point one slot of a vtable (byte offset from the address point, i.e.

@@ -38,9 +38,20 @@ void *hook_trampoline(uintptr_t target, size_t prologue_len, void *replacement, 
     }
     auto *code = static_cast<unsigned char *>(stub);
     memcpy(code, reinterpret_cast<void *>(target), prologue_len);
-    if (pc_thunk_call_at >= 0) { // call thunk -> mov $return_address, %ebx
+    if (pc_thunk_call_at >= 0) { // call thunk -> mov $return_address, %reg
+        const unsigned char *call = reinterpret_cast<const unsigned char *>(target) + pc_thunk_call_at;
+        int32_t rel;
+        memcpy(&rel, call + 1, 4);
+        const unsigned char *thunk = call + 5 + rel;
+        while (*thunk == 0x90) thunk++; // the game's thunks sit behind nop padding
+        // expect mov (%esp),%reg; ret: 8b <modrm reg,rm=100> 24 c3
+        if (call[0] != 0xe8 || thunk[0] != 0x8b || (thunk[1] & 0xc7) != 0x04 || thunk[2] != 0x24 || thunk[3] != 0xc3) {
+            fprintf(stderr, "hook: no pc thunk call at %#x+%d\n", (unsigned)target, pc_thunk_call_at);
+            munmap(stub, 64);
+            return nullptr;
+        }
         uint32_t ret = (uint32_t)(target + pc_thunk_call_at + 5);
-        code[pc_thunk_call_at] = 0xbb;
+        code[pc_thunk_call_at] = (unsigned char)(0xb8 + ((thunk[1] >> 3) & 7));
         memcpy(code + pc_thunk_call_at + 1, &ret, 4);
     }
     write_jmp(code + prologue_len, target + prologue_len);
