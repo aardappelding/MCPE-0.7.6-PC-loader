@@ -40,6 +40,26 @@ uintptr_t g_turn_vtable[4] = {
     reinterpret_cast<uintptr_t>(ti_onConfigChanged), reinterpret_cast<uintptr_t>(ti_getTurnDelta),
 };
 
+// KeyboardInput gets a copy of its vtable with tick() wrapped: the game's
+// version never sets the fly up/down flags (only the touch D-pad does), so
+// while flying Space rises and Shift sinks, like PC, without sneaking.
+uintptr_t g_kb_vtable[off::KeyboardInput_vtable_slots];
+void (*g_kb_tick)(void *, void *) = nullptr;
+
+void kb_tick(unsigned char *self, unsigned char *player)
+{
+    g_kb_tick(self, player);
+    const unsigned char *key = self + off::kbd_keys;
+    bool flying = player && player[off::player_flying];
+    self[off::move_flyUp] = flying && key[4];
+    self[off::move_flyDown] = flying && key[5];
+    if (flying && key[5]) { // undo the sneak slowdown and crouch
+        self[off::move_sneaking] = 0;
+        *reinterpret_cast<float *>(self + off::move_za) = (key[0] ? 1.0f : 0.0f) - (key[1] ? 1.0f : 0.0f);
+        *reinterpret_cast<float *>(self + off::move_xa) = (key[2] ? 1.0f : 0.0f) - (key[3] ? 1.0f : 0.0f);
+    }
+}
+
 // Replacement for Minecraft::_reloadInput() (0xe9eb0). The original builds
 // a TouchInputHolder, or for non-touch an Xperia Play gamepad setup. We build
 // CustomInputHolder{ KeyboardInput, our mouse-look, IBuildInput (no-op) }.
@@ -54,6 +74,13 @@ void hk_reloadInput(unsigned char *mc)
 
     auto *move = static_cast<unsigned char *>(op_new(off::KeyboardInput_size));
     reinterpret_cast<void (*)(void *, void *)>(g.sym("_ZN13KeyboardInputC1EP7Options"))(move, mc + off::mc_options);
+    if (!g_kb_tick) {
+        auto *orig = reinterpret_cast<uintptr_t *>(*reinterpret_cast<uintptr_t *>(move));
+        memcpy(g_kb_vtable, orig, sizeof g_kb_vtable);
+        g_kb_tick = reinterpret_cast<void (*)(void *, void *)>(orig[off::vt_move_tick / 4]);
+        g_kb_vtable[off::vt_move_tick / 4] = reinterpret_cast<uintptr_t>(kb_tick);
+    }
+    *reinterpret_cast<uintptr_t *>(move) = reinterpret_cast<uintptr_t>(g_kb_vtable);
 
     auto *turn = static_cast<uintptr_t *>(op_new(sizeof(uintptr_t)));
     turn[0] = reinterpret_cast<uintptr_t>(g_turn_vtable);
@@ -119,6 +146,12 @@ bool GameInput::init(const GameLib &game, unsigned char *app, bool touch_mode, c
     LOAD(player_drop_, "_ZN11LocalPlayer4dropEPK12ItemInstanceb");
     LOAD(set_screen_, "_ZN13ScreenChooser9setScreenE8ScreenId");
     LOAD(is_creative_, "_ZN9Minecraft14isCreativeModeEv");
+    LOAD(mc_set_screen_, "_ZN9Minecraft9setScreenEP6Screen");
+    LOAD(touch_inventory_ctor_, "_ZN5Touch26IngameBlockSelectionScreenC1Ev");
+    LOAD(op_new_, "_Znwj");
+    LOAD(text_inputs_grow_, "_ZNSt6vectorI17KeyboardTextInputSaIS0_EE19_M_emplace_back_auxIIS0_EEEvDpOT_");
+    LOAD(text_inputs_, "_ZN8Keyboard10_inputTextE");
+    string_ctor_ = game.fn<void (*)(void *, const char *, const void *)>(off::string_ctor);
     LOAD(mouse_inputs_, "_ZN10Multitouch7_inputsE");
     LOAD(key_inputs_, "_ZN8Keyboard7_inputsE");
     LOAD(key_states_, "_ZN8Keyboard7_statesE");
@@ -132,18 +165,25 @@ bool GameInput::init(const GameLib &game, unsigned char *app, bool touch_mode, c
         (void *)mouse_feed_, (void *)device_feed_, (void *)action_ctor_, (void *)mouse_actions_grow_,
         (void *)key_actions_grow_, (void *)grab_mouse_, (void *)select_slot_, (void *)get_selected_,
         (void *)drop_slot_, (void *)clear_slot_, (void *)item_copy_, (void *)player_drop_, (void *)set_screen_,
-        (void *)is_creative_,
+        (void *)is_creative_, (void *)mc_set_screen_, (void *)touch_inventory_ctor_, (void *)op_new_,
+        (void *)text_inputs_grow_, text_inputs_,
         mouse_inputs_, key_inputs_, key_states_, pointers_, was_pressed_, was_pressed_this_, was_released_,
         was_released_this_,
     };
     for (void *p : all)
         if (!p) return false;
 
+    for (const char *vt : {"_ZTV26IngameBlockSelectionScreen", "_ZTVN5Touch26IngameBlockSelectionScreenE",
+                           "_ZTV15WorkbenchScreen", "_ZTV18PaneCraftingScreen", "_ZTV17StonecutterScreen",
+                           "_ZTV11ChestScreen", "_ZTV13FurnaceScreen", "_ZTV11ArmorScreen"})
+        if (void *p = S(vt)) container_vtables_.push_back(reinterpret_cast<uintptr_t>(p) + 8);
+    if (void *p = S("_ZTV10ChatScreen")) chat_vtable_ = reinterpret_cast<uintptr_t>(p) + 8;
+
     if (!touch_mode_) {
         static const struct { const char *name; size_t off; } keys[] = {
             {"up", off::opt_keyUp}, {"left", off::opt_keyLeft}, {"down", off::opt_keyDown},
             {"right", off::opt_keyRight}, {"jump", off::opt_keyJump}, {"sneak", off::opt_keySneak},
-            {"destroy", off::opt_keyDestroy}, {"use", off::opt_keyUse},
+            {"destroy", off::opt_keyDestroy}, {"use", off::opt_keyUse}, {"craft", off::opt_keyCraft},
         };
         printf("input: game key codes:");
         for (auto &k : keys) printf(" %s=%d", k.name, option_key(k.off));
@@ -245,6 +285,42 @@ void GameInput::drop_selected(bool whole_stack)
     if (!creative && --*item <= 0) clear_slot_(inv, slot);
 }
 
+// The touch inventory: in non-touch mode ScreenId 6 gives the old Xperia
+// Play screen, which has no Craft button.
+void GameInput::open_inventory()
+{
+    void *s = op_new_(off::TouchInventoryScreen_size);
+    touch_inventory_ctor_(s);
+    mc_set_screen_(app_, s);
+}
+
+bool GameInput::screen_is_container() const
+{
+    void *s = screen();
+    if (!s) return false;
+    uintptr_t vt = *static_cast<uintptr_t *>(s);
+    for (uintptr_t c : container_vtables_)
+        if (vt == c) return true;
+    return false;
+}
+
+// Like MainActivity.nativeTypeCharacter: one KeyboardTextInput{text, false}
+// per character into Keyboard::_inputText; the open screen's TextBox reads it.
+void GameInput::type_text(const char *utf8)
+{
+    for (const unsigned char *p = reinterpret_cast<const unsigned char *>(utf8); *p;) {
+        int n = *p < 0x80 ? 1 : (*p >> 5) == 6 ? 2 : (*p >> 4) == 14 ? 3 : (*p >> 3) == 30 ? 4 : 1;
+        char ch[5] = {};
+        for (int i = 0; i < n && p[i]; i++) ch[i] = (char)p[i];
+        p += strlen(ch) ? strlen(ch) : 1;
+        alignas(4) unsigned char input[8] = {}; // { std::string text; bool replaceLast; }
+        char alloc = 0;
+        string_ctor_(input, ch, &alloc);
+        // moved into the vector (gnustl COW string: the pointer is the string)
+        vec_push(text_inputs_, input, sizeof input, text_inputs_grow_);
+    }
+}
+
 void GameInput::handle_game_key(const SDL_KeyboardEvent &k)
 {
     bool down = k.type == SDL_KEYDOWN;
@@ -261,18 +337,40 @@ void GameInput::handle_game_key(const SDL_KeyboardEvent &k)
         if (!k.repeat) GameLib::vcall<bool, bool>(app_, off::vt_handleBack, down);
         return;
     }
-    // E: open the inventory in game, close any screen otherwise (like Esc)
-    if (sym == SDLK_e && !touch_mode_) {
+    if (touch_mode_) return;
+
+    // Text editing keys go to the open screen (TextBox, chat)
+    if (screen() && (sym == SDLK_BACKSPACE || sym == SDLK_RETURN || sym == SDLK_KP_ENTER)) {
+        int key = sym == SDLK_BACKSPACE ? off::key_backspace : off::key_enter;
+        if (down) feed_key(key, true); // repeats too, for holding backspace
+        else feed_key(key, false);
+        // Like PC: Enter sends and closes the chat (MCPE keeps it open)
+        if (down && key == off::key_enter && *static_cast<uintptr_t *>(screen()) == chat_vtable_)
+            close_chat_at_ = SDL_GetTicks() + 150; // screens read keys once per 50 ms tick
+        return;
+    }
+    // E: open the inventory in game; close inventory/container screens
+    // (other screens may have a text box that wants the letter)
+    if (sym == SDLK_e) {
         if (!down || k.repeat) return;
         if (in_game()) {
-            set_screen_(app_ + off::mc_screenChooser, off::screen_inventory);
-        } else if (screen()) {
+            open_inventory();
+            swallow_text_frames_ = 2;
+        } else if (screen_is_container()) {
             GameLib::vcall<bool, bool>(app_, off::vt_handleBack, true);
             GameLib::vcall<bool, bool>(app_, off::vt_handleBack, false);
+            swallow_text_frames_ = 2;
         }
         return;
     }
-    if (!in_game() || touch_mode_) return;
+    if (!in_game()) return;
+
+    // T: chat; "/": chat starting with "/" (its text event is kept)
+    if (down && !k.repeat && (sym == SDLK_t || sym == SDLK_SLASH)) {
+        set_screen_(app_ + off::mc_screenChooser, off::screen_chat);
+        if (sym == SDLK_t) swallow_text_frames_ = 2;
+        return;
+    }
 
     if (k.repeat) return;
     set_movement_key(sym, down);
@@ -295,6 +393,10 @@ void GameInput::handle(const SDL_Event &e, float sx, float sy)
     case SDL_KEYDOWN:
     case SDL_KEYUP:
         handle_game_key(e.key);
+        break;
+
+    case SDL_TEXTINPUT:
+        if (!touch_mode_ && screen() && swallow_text_frames_ == 0) type_text(e.text.text);
         break;
 
     case SDL_MOUSEBUTTONDOWN:
@@ -366,6 +468,14 @@ void GameInput::handle(const SDL_Event &e, float sx, float sy)
 void GameInput::frame(SDL_Window *)
 {
     if (touch_mode_) return;
+    if (swallow_text_frames_ > 0) swallow_text_frames_--;
+    if (close_chat_at_ && SDL_TICKS_PASSED(SDL_GetTicks(), close_chat_at_)) {
+        close_chat_at_ = 0;
+        if (screen() && *static_cast<uintptr_t *>(screen()) == chat_vtable_) {
+            GameLib::vcall<bool, bool>(app_, off::vt_handleBack, true);
+            GameLib::vcall<bool, bool>(app_, off::vt_handleBack, false);
+        }
+    }
     bool ig = in_game();
 
     // Leaving the game (screen opened): drop held keys. Coming back: re-press

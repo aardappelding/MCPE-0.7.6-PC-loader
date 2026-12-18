@@ -101,8 +101,9 @@ never by name, to avoid binding to themselves.
          `_reloadInput` replaced (game KeyboardInput + our mouse-look), keys
          fed into `Keyboard::_inputs` with the codes from Options; WASD, jump,
          sneak, break, place, wheel/1-9, E, Q, Esc; F3 overlay + crosshair.
-         MCPE_TOUCH=1 keeps touch emulation. TODO: text entry (world name,
-         seed, chat) via `showKeyboard`; save on window close.
+         MCPE_TOUCH=1 keeps touch emulation. Typing (SDL text →
+         `Keyboard::_inputText`), chat (T, /), touch inventory with crafting
+         on E, fly up/down. TODO: save on window close.
    - [~] sound: OpenSL shim mixer + SDL audio; UI click verified not to crash,
          in-game sounds untested by ear
 6. Later: replace pieces with native rebuilt code (Approach B), multiplayer, Windows.

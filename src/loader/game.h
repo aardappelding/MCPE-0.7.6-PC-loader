@@ -9,6 +9,7 @@
 namespace off {
 // Internal functions (not exported)
 constexpr uintptr_t string_assign = 0x314e90; // std::string::assign(const char*, size_t)
+constexpr uintptr_t string_ctor = 0x316ae0;   // std::string::string(const char*, const allocator&)
 
 // NinecraftApp object (operator new size in android_main)
 constexpr size_t NinecraftApp_size = 0xd20;
@@ -68,10 +69,22 @@ constexpr size_t ent_x = 0x04, ent_y = 0x08, ent_z = 0x0c;
 constexpr size_t ent_yRot = 0x40, ent_xRot = 0x44, ent_heightOffset = 0x70;
 constexpr size_t player_inventory = 0xc30;     // Inventory*
 constexpr size_t player_moveInput = 0xcd4;     // IMoveInput*
+constexpr size_t player_flying = 0xc0d;        // bool (abilities.flying)
 constexpr size_t inv_selected = 0x24;          // int
 constexpr size_t biome_name = 0x28;            // std::string
 constexpr size_t tile_descriptionId = 0x58;    // std::string
 constexpr size_t KeyboardInput_size = 0x20;
+constexpr int KeyboardInput_vtable_slots = 7;  // dtor, delete, tick, render, setKey, releaseAllKeys, onConfigChanged
+constexpr size_t vt_move_tick = 0x08;          // IMoveInput::tick(Player*)
+// IMoveInput fields
+constexpr size_t move_xa = 0x04, move_za = 0x08;               // float strafe / forward
+constexpr size_t move_jumping = 0x0d, move_sneaking = 0x0e;    // bool
+constexpr size_t move_flyUp = 0x0f, move_flyDown = 0x10;       // bool, read by LocalPlayer::aiStep
+constexpr size_t kbd_keys = 0x12;                              // bool[7]: up down left right jump sneak craft
+constexpr size_t TouchInventoryScreen_size = 0x1bc;            // Touch::IngameBlockSelectionScreen
+constexpr int screen_chat = 7;                                 // ScreenId -> ChatScreen
+// Screen::keyPressed codes for text editing (TextBox::keyPressed)
+constexpr int key_backspace = 8, key_enter = 13;
 constexpr size_t CustomInputHolder_size = 0x1c;
 constexpr size_t holder_move = 0x10, holder_turn = 0x14, holder_build = 0x18;
 constexpr int screen_inventory = 6;            // ScreenId used by Gui::handleKeyPressed(100)

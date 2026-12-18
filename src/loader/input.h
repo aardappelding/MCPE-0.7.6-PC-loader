@@ -4,6 +4,7 @@
 #include <SDL.h>
 
 #include <string>
+#include <vector>
 
 // Keyboard + mouse for the game.
 //
@@ -38,6 +39,9 @@ private:
     void set_movement_key(SDL_Keycode sym, bool down);
     void release_held_keys();
     void drop_selected(bool whole_stack);
+    void open_inventory();
+    bool screen_is_container() const;
+    void type_text(const char *utf8);
     void *screen() const;
     void *player() const;
 
@@ -59,10 +63,17 @@ private:
     void (*item_copy_)(void *, const void *) = nullptr;
     void (*player_drop_)(void *, const void *, bool) = nullptr;
     void *(*set_screen_)(void *, int) = nullptr;
+    void (*mc_set_screen_)(void *, void *) = nullptr;
+    void (*touch_inventory_ctor_)(void *) = nullptr;
+    void *(*op_new_)(size_t) = nullptr;
+    void (*string_ctor_)(void *, const char *, const void *) = nullptr;
+    void (*text_inputs_grow_)(void *, void *) = nullptr;
+    std::vector<uintptr_t> container_vtables_; // screens that E closes
     bool (*is_creative_)(void *) = nullptr;
     struct Vec { char *begin, *end, *cap; };
     Vec *mouse_inputs_ = nullptr;   // Multitouch::_inputs (std::vector<MouseAction>)
     Vec *key_inputs_ = nullptr;     // Keyboard::_inputs (std::vector<KeyboardAction>)
+    Vec *text_inputs_ = nullptr;    // Keyboard::_inputText (std::vector<KeyboardTextInput>)
     int *key_states_ = nullptr;     // Keyboard::_states[256]
     char *pointers_ = nullptr;      // Multitouch::_pointers: MouseDevice[12]
     bool *was_pressed_ = nullptr, *was_pressed_this_ = nullptr;
@@ -78,4 +89,7 @@ private:
     bool was_in_game_ = false;
     bool show_debug_ = false;
     bool want_screenshot_ = false;
+    int swallow_text_frames_ = 0;
+    Uint32 close_chat_at_ = 0;      // Enter in chat: close it once the game has read the key
+    uintptr_t chat_vtable_ = 0;   // drop the text event of the key that opened chat
 };

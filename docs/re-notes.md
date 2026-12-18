@@ -16,7 +16,7 @@ Addresses are file offsets / Ghidra addresses with image base 0
 - [x] Where touch/mouse input enters (Android input handler 0xd90d0)
 - [ ] Verify bionic `_SC_*` numbers used by `sysconf` callers
 - [x] Keyboard input path (see "Desktop input" below)
-- [ ] Text entry: `showKeyboard` + how typed characters reach a TextBox
+- [x] Text entry (see "Desktop input")
 - [ ] `showDialog` / `createUserInput` (are they needed anywhere?)
 
 ## Ghidra gotcha
@@ -97,6 +97,22 @@ GOT base (EBX) = `.got.plt` = 0x44eb94.
   The loader returns 0 from its ITurnInput and calls `Entity::turn`
   (vtable +0x2c; yaw `+0x40`, pitch `+0x44`, x0.15 inside) per frame with
   the Java formula instead.
+- Text: `MainActivity.nativeTypeCharacter` pushes `KeyboardTextInput
+  {std::string text; bool replaceLast}` (8 bytes) into `Keyboard::_inputText`;
+  `Screen::keyboardTextEvent` → `keyboardNewChar(text, replaceLast)`.
+  `TextBox::keyPressed`: 8 = backspace, 13 = enter. Screens read keys and
+  text once per tick (50 ms), so don't close a screen right after a key.
+  Clicking a TextBox opens a full-screen edit screen (Done / Enter).
+- `ScreenChooser::createScreen` ids: 1 StartMenu, 2 JoinGame, 3/4 Pause,
+  5 SelectWorld, 6 inventory, 7 ChatScreen. Id 6 is the touch inventory
+  (Craft/Armor tabs, 0x1bc bytes) only in touch mode; non-touch gets the
+  Xperia `IngameBlockSelectionScreen` without crafting, so the loader
+  builds `Touch::IngameBlockSelectionScreen` and calls `Minecraft::setScreen`.
+- Flying: `player+0xc0d` flying, `+0xc0e` may fly; double jump toggles.
+  `LocalPlayer::aiStep` adds/subtracts yd for IMoveInput `+0xf` / `+0x10`
+  (fly up/down), set only by TouchscreenInput; the loader wraps
+  `KeyboardInput::tick` (own vtable copy) to set them from jump/sneak.
+  KeyboardInput key 6 (craft, code 109) calls `player->startCrafting` (vt +0x228).
 - Picking in non-touch mode uses the screen centre; `Gui::renderDebugInfo`
   (0x112f50) exists but is never called.
 - Drop: `FillingContainer::dropSlot(slot, onlyClear, randomly)`;

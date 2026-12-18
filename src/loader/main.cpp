@@ -290,6 +290,7 @@ void on_swap()
 //   N:click:X:Y           left click at window coordinates
 //   N:look:DX:DY          relative mouse motion
 //   N:wheel:N             mouse wheel (positive = up)
+//   N:text:STRING         typed text (SDL_TEXTINPUT; no ':' or ';')
 //   N:shot:FILE           screenshot after frame N
 // ---------------------------------------------------------------------------
 struct ScriptStep {
@@ -364,6 +365,9 @@ void run_script(const std::vector<ScriptStep> &script, long frame, int w, int h)
             ev.motion.yrel = atoi(st.b.c_str());
             ev.motion.x = w / 2;
             ev.motion.y = h / 2;
+        } else if (a == "text") {
+            ev.type = SDL_TEXTINPUT;
+            snprintf(ev.text.text, sizeof ev.text.text, "%s", st.a.c_str());
         } else if (a == "wheel") {
             ev.type = SDL_MOUSEWHEEL;
             ev.wheel.y = atoi(st.a.c_str());
