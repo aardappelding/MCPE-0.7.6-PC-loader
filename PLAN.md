@@ -63,9 +63,17 @@ mcpe-loader (32-bit, SDL2 + GL)
   ├─ patch copy of .so (init/fini sentinels) → build/patched/
   ├─ dlopen patched libminecraftpe.so  RTLD_NOW | RTLD_DEEPBIND
   │   (DEEPBIND so shim symbols beat glibc's for the game's lookups)
-  ├─ AppPlatform_linux : matches AppPlatform vtable
-  └─ new NinecraftApp → platform ptr → init() → setSize() → loop update() + swap
+  ├─ LinuxPlatform: copy of the game's AppPlatform vtable, slots replaced
+  │   (loadTexture via built-in PNG decoder, readAssetFile, screen size, ...)
+  ├─ new NinecraftApp (0xd20) → AppContext at +8 → init() → setSize()
+  ├─ loop: SDL events → GameInput → update() (draws, calls eglSwapBuffers
+  │   → shim → SDL_GL_SwapWindow) → mcpe_sl_pump()
+  └─ SDL audio callback → mcpe_sl_mix() in the OpenSL shim
 ```
+
+Tools: `tools/ghidra/import.sh` (re)creates the Ghidra project with the PIC
+thunk fix; `tools/ghidra/decompile.sh out.c <name|0xaddr|refs:sym>...`
+decompiles headlessly.
 
 Shims call real glibc via `dlsym(dlopen("libc.so.6", RTLD_NOLOAD), ...)`,
 never by name, to avoid binding to themselves.
@@ -84,11 +92,13 @@ never by name, to avoid binding to themselves.
    `AppPlatform_linux`, construct and drive `NinecraftApp`.
 5. Milestones:
    - [x] library loads with all symbols resolved, static constructors run (2026-12-18)
-   - [ ] logs appear (`__android_log_print`)
-   - [ ] title screen renders
-   - [ ] world loads
-   - [ ] mouse + keyboard
-   - [ ] sound
+   - [x] logs appear
+   - [x] title screen renders (2026-12-18)
+   - [x] world generates, renders and saves (2026-12-18)
+   - [~] input: left mouse = touch pointer 0 + Mouse, Esc = back. TODO: keyboard
+         (WASD/text entry via Keyboard feed), mouse-look / grab, right click
+   - [~] sound: OpenSL shim mixer + SDL audio; UI click verified not to crash,
+         in-game sounds untested by ear
 6. Later: replace pieces with native rebuilt code (Approach B), multiplayer, Windows.
 
 ## References

@@ -1,14 +1,14 @@
 # Mojang files: never commit (users supply their own APK)
 *.apk
-mcpe076/
-game/
+/mcpe076/
+/game/
 
 # Build output
 build/
 build-*/
 
 # Ghidra project files (local, large)
-ghidra/
+/ghidra/
 *.gpr
 *.rep/
 *.lock
@@ -21,4 +21,4 @@ ghidra/
 .DS_Store
 
 # Runtime data written by the game
-userdata/
+/userdata/

@@ -33,6 +33,7 @@ add_shim(shim_liblog log src/shims/liblog/log.c)
 add_shim(shim_libandroid android src/shims/libandroid/android.c)
 add_shim(shim_libEGL EGL src/shims/libEGL/egl.c)
 add_shim(shim_libOpenSLES OpenSLES src/shims/libOpenSLES/opensles.c)
+target_link_libraries(shim_libOpenSLES PRIVATE m)
 
 add_shim(shim_libGLESv1_CM GLESv1_CM src/shims/libGLESv1_CM/gles.c)
 target_link_options(shim_libGLESv1_CM PRIVATE -Wl,--no-as-needed -l:libGL.so.1 -Wl,--as-needed)
@@ -51,7 +52,15 @@ set(ALL_SHIMS shim_libc shim_liblog shim_libandroid shim_libEGL shim_libOpenSLES
 # ---------------------------------------------------------------------------
 # Loader
 # ---------------------------------------------------------------------------
-add_executable(mcpe-loader src/loader/main.cpp src/loader/elf_patch.cpp)
+find_package(SDL2 REQUIRED)
+find_package(ZLIB REQUIRED)
+
+add_executable(mcpe-loader
+  src/loader/main.cpp
+  src/loader/elf_patch.cpp
+  src/loader/input.cpp
+  src/loader/platform.cpp
+  src/loader/png.cpp)
 target_compile_options(mcpe-loader PRIVATE -Wall -Wextra)
-target_link_libraries(mcpe-loader PRIVATE dl)
+target_link_libraries(mcpe-loader PRIVATE SDL2::SDL2 ZLIB::ZLIB dl)
 add_dependencies(mcpe-loader ${ALL_SHIMS})

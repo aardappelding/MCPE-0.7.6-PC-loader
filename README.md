@@ -24,6 +24,24 @@ cmake --build --preset debug
 ./build/mcpe-loader mcpe076
 ```
 
+Controls so far: left mouse = touch, Esc = Android back button.
+Worlds and options are saved in `userdata/` (override with `MCPE_DATA`).
+
+Debug options (environment variables):
+
+| Variable | Effect |
+|---|---|
+| `MCPE_SCREENSHOT=N:file.png` | save frame N as PNG |
+| `MCPE_EXIT_AFTER=N` | quit after N frames |
+| `MCPE_CLICK=N:x:y[,N:x:y...]` | inject left clicks (window coords) |
+| `MCPE_TOUCH=1` | report a touchscreen to the game |
+
+`./build/mcpe-loader --dump-vtables mcpe076` prints the platform/app vtables.
+
+Ghidra: `tools/ghidra/import.sh` builds the project (`ghidra/mcpe076`),
+`tools/ghidra/decompile.sh out.c android_main 0xd4ba0 refs:_wasPressed`
+decompiles without opening the GUI.
+
 ## Layout
 
 | Path | What |
