@@ -66,8 +66,10 @@ mcpe-loader (32-bit, SDL2 + GL)
   ├─ LinuxPlatform: copy of the game's AppPlatform vtable, slots replaced
   │   (loadTexture via built-in PNG decoder, readAssetFile, screen size, ...)
   ├─ new NinecraftApp (0xd20) → AppContext at +8 → init() → setSize()
+  ├─ hooks (jmp patch): Minecraft::useTouchscreen → false,
+  │   Minecraft::_reloadInput → CustomInputHolder{KeyboardInput, mouse-look}
   ├─ loop: SDL events → GameInput → update() (draws, calls eglSwapBuffers
-  │   → shim → SDL_GL_SwapWindow) → mcpe_sl_pump()
+  │   → shim → Overlay (crosshair, F3) → SDL_GL_SwapWindow) → mcpe_sl_pump()
   └─ SDL audio callback → mcpe_sl_mix() in the OpenSL shim
 ```
 
@@ -95,8 +97,12 @@ never by name, to avoid binding to themselves.
    - [x] logs appear
    - [x] title screen renders (2026-12-18)
    - [x] world generates, renders and saves (2026-12-18)
-   - [~] input: left mouse = touch pointer 0 + Mouse, Esc = back. TODO: keyboard
-         (WASD/text entry via Keyboard feed), mouse-look / grab, right click
+   - [x] input: PC controls (2026-12-18): `useTouchscreen()` hooked to false,
+         `_reloadInput` replaced (game KeyboardInput + our mouse-look), keys
+         fed into `Keyboard::_inputs` with the codes from Options; WASD, jump,
+         sneak, break, place, wheel/1-9, E, Q, Esc; F3 overlay + crosshair.
+         MCPE_TOUCH=1 keeps touch emulation. TODO: text entry (world name,
+         seed, chat) via `showKeyboard`; save on window close.
    - [~] sound: OpenSL shim mixer + SDL audio; UI click verified not to crash,
          in-game sounds untested by ear
 6. Later: replace pieces with native rebuilt code (Approach B), multiplayer, Windows.

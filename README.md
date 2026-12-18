@@ -24,7 +24,23 @@ cmake --build --preset debug
 ./build/mcpe-loader mcpe076
 ```
 
-Controls so far: left mouse = touch, Esc = Android back button.
+Controls (PC style; the mouse is captured while playing):
+
+| Input | Action |
+|---|---|
+| W A S D | move |
+| Space / Shift | jump (double-tap: fly in creative) / sneak |
+| Mouse | look |
+| Left click (hold) | break / attack |
+| Right click (hold) | place / use |
+| Wheel, 1–9 | select hotbar slot |
+| E | inventory (E or Esc closes) |
+| Q / Ctrl+Q | drop one / the whole stack |
+| Esc | pause menu, back in menus |
+| F1 / F2 / F3 | hide HUD / screenshot to `userdata/screenshots/` / debug info |
+
+In menus the mouse clicks like a touch. `MCPE_TOUCH=1` switches back to the
+original touch controls (on-screen D-pad, mouse = finger).
 Worlds and options are saved in `userdata/` (override with `MCPE_DATA`).
 
 Debug options (environment variables):
@@ -34,7 +50,8 @@ Debug options (environment variables):
 | `MCPE_SCREENSHOT=N:file.png` | save frame N as PNG |
 | `MCPE_EXIT_AFTER=N` | quit after N frames |
 | `MCPE_CLICK=N:x:y[,N:x:y...]` | inject left clicks (window coords) |
-| `MCPE_TOUCH=1` | report a touchscreen to the game |
+| `MCPE_SCRIPT=N:action[:args];...` | scripted input: `kd`/`ku`/`key` KEY, `ld`/`lu`/`rd`/`ru`, `click:X:Y`, `look:DX:DY`, `wheel:N`, `shot:FILE` (see `main.cpp`) |
+| `MCPE_TOUCH=1` | touch UI and controls instead of keyboard/mouse |
 
 `./build/mcpe-loader --dump-vtables mcpe076` prints the platform/app vtables.
 

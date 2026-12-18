@@ -30,6 +30,56 @@ constexpr size_t vt_handleBack = 0x38; // bool handleBack(bool isDown)
 constexpr size_t vt_init = 0x3c;
 
 constexpr int AppPlatform_vtable_slots = 36;
+
+// ---- functions we replace (hook.h) ----
+constexpr uintptr_t fn_Minecraft_useTouchscreen = 0xe30c0;
+constexpr uintptr_t fn_Minecraft_reloadInput = 0xe9eb0;
+
+// ---- Minecraft fields ----
+constexpr size_t mc_width = 0x20;              // int, set by setSize
+constexpr size_t mc_height = 0x24;
+constexpr size_t mc_options = 0x3c;            // Options (embedded)
+constexpr size_t mc_hideGui = 0x128;           // bool (GameRenderer skips Gui::render)
+constexpr size_t mc_screenChooser = 0x184;     // ScreenChooser (embedded)
+constexpr size_t mc_font = 0x188;              // Font*
+constexpr size_t mc_gui = 0x18c;               // Gui (embedded)
+constexpr size_t mc_mouseHandler = 0xc08;      // MouseHandler (embedded)
+constexpr size_t mc_level = 0xc34;             // Level*
+constexpr size_t mc_player = 0xc38;            // LocalPlayer*
+constexpr size_t mc_inputHolder = 0xc3c;       // IInputHolder*
+constexpr size_t mc_screen = 0xc48;            // shared_ptr<Screen>; first word = Screen*
+constexpr size_t mc_mouseGrabbed = 0xc50;      // bool
+constexpr size_t mc_hitType = 0xc64;           // HitResult: 0 tile, 1 entity, 2 none
+constexpr size_t mc_hitX = 0xc68, mc_hitY = 0xc6c, mc_hitZ = 0xc70, mc_hitFace = 0xc74;
+
+// ---- Options: settings ----
+constexpr size_t opt_sensitivity = 0x08;       // float 0..1 (Minecraft+0x44)
+constexpr size_t opt_invertMouse = 0x0c;       // bool (Minecraft+0x48)
+
+// ---- Options: key bindings (int key code; KeyMapping is 8 bytes) ----
+constexpr size_t opt_keyUp = 0x20, opt_keyLeft = 0x28, opt_keyDown = 0x30, opt_keyRight = 0x38;
+constexpr size_t opt_keyJump = 0x40, opt_keyInventory = 0x48, opt_keyDrop = 0x50, opt_keyChat = 0x58;
+constexpr size_t opt_keyFog = 0x60, opt_keySneak = 0x68, opt_keyCraft = 0x70;
+constexpr size_t opt_keyDestroy = 0x78, opt_keyUse = 0x80;
+
+// ---- other objects ----
+constexpr size_t gui_numSlots = 0xa3c;         // hotbar slots incl. the "..." button
+constexpr size_t ent_x = 0x04, ent_y = 0x08, ent_z = 0x0c;
+constexpr size_t ent_yRot = 0x40, ent_xRot = 0x44, ent_heightOffset = 0x70;
+constexpr size_t player_inventory = 0xc30;     // Inventory*
+constexpr size_t player_moveInput = 0xcd4;     // IMoveInput*
+constexpr size_t inv_selected = 0x24;          // int
+constexpr size_t biome_name = 0x28;            // std::string
+constexpr size_t tile_descriptionId = 0x58;    // std::string
+constexpr size_t KeyboardInput_size = 0x20;
+constexpr size_t CustomInputHolder_size = 0x1c;
+constexpr size_t holder_move = 0x10, holder_turn = 0x14, holder_build = 0x18;
+constexpr int screen_inventory = 6;            // ScreenId used by Gui::handleKeyPressed(100)
+
+// vtable byte offsets
+constexpr size_t vt_delete = 0x04;             // deleting destructor
+constexpr size_t vt_move_releaseAllKeys = 0x14;
+constexpr size_t vt_entity_turn = 0x2c;        // Entity::turn(float yaw, float pitch), x0.15 inside
 } // namespace off
 
 // gnustl copy-on-write std::string: a single pointer to the characters.

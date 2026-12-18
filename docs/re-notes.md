@@ -15,7 +15,8 @@ Addresses are file offsets / Ghidra addresses with image base 0
 - [x] `TextureData`, `readAssetFile` result layouts
 - [x] Where touch/mouse input enters (Android input handler 0xd90d0)
 - [ ] Verify bionic `_SC_*` numbers used by `sysconf` callers
-- [ ] Keyboard input path (KeyboardAction vector, `getKeyFromKeyCode`)
+- [x] Keyboard input path (see "Desktop input" below)
+- [ ] Text entry: `showKeyboard` + how typed characters reach a TextBox
 - [ ] `showDialog` / `createUserInput` (are they needed anywhere?)
 
 ## Ghidra gotcha
@@ -71,6 +72,40 @@ GOT base (EBX) = `.got.plt` = 0x44eb94.
   `_wasPressedThisUpdate[id]` (down) or `_wasReleased*` (up).
 - `Minecraft::useTouchscreen()` (0xe30c0) = `this[0x142] || !this[0xcec]`; the
   touch UI is what shows by default.
+
+### Desktop input (non-touch mode)
+- `Minecraft::_reloadInput` (0xe9eb0) deletes `mc+0xc3c` and builds either
+  `TouchInputHolder` (0x1dc) or, non-touch, `CustomInputHolder` (0x1c bytes:
+  vptr, 3 zero words, move `+0x10`, turn `+0x14`, build `+0x18`) with an
+  Xperia Play gamepad setup. Then `MouseHandler::setTurnInput(mc+0xc08, turn)`
+  and `player+0xcd4 = move`. The loader replaces it (jmp patch) to use
+  `KeyboardInput(Options*)` (0x20 bytes) instead.
+- Options key bindings (`KeyMapping {std::string name; int key}`, int at):
+  up +0x20 (19), left +0x28 (21), down +0x30 (20), right +0x38 (22),
+  jump +0x40 (23), sneak +0x68 (10), destroy +0x78 (102), use +0x80 (103).
+  Values are Android keycodes. Options at `mc+0x3c`; sensitivity float at
+  options+0x08, invert-mouse bool at +0x0c.
+- `Keyboard::_inputs` = `std::vector<KeyboardAction{int state; uchar key}>`,
+  `Keyboard::_states[256]` int. `Minecraft::tickInput` (0xeb870) feeds each
+  key to `LocalPlayer::setKey` and `Gui::handleKeyPressed` (99 = slot-1,
+  4 = slot+1, 100 = inventory screen 6); destroy/use key down →
+  `handleBuildAction(10 / 0x11)`; held destroy key → `handleMouseDown`.
+  Mouse wheel = `Mouse::feed(3, 0, x, y, 0, dy)`, read in tickInput.
+- Mouse-look: `GameRenderer::render` (0x16ab50) polls `MouseHandler`, adds
+  to `+0x9c/+0xa0`; `GameRenderer::tick` turns that into a per-tick speed
+  `+0xa4/+0xa8 = sign*|d|^1.2*k` (touch tuning, ~0.9°/px, one tick lag).
+  The loader returns 0 from its ITurnInput and calls `Entity::turn`
+  (vtable +0x2c; yaw `+0x40`, pitch `+0x44`, x0.15 inside) per frame with
+  the Java formula instead.
+- Picking in non-touch mode uses the screen centre; `Gui::renderDebugInfo`
+  (0x112f50) exists but is never called.
+- Drop: `FillingContainer::dropSlot(slot, onlyClear, randomly)`;
+  `LocalPlayer::drop(const ItemInstance*, bool)`; `ItemInstance` count +0,
+  aux +4. `Inventory` at `player+0xc30`, selected slot `inv+0x24`.
+- Other fields: Level `mc+0xc34`, player `mc+0xc38`, screen `mc+0xc48`,
+  mouse grabbed `mc+0xc50`, hit result `mc+0xc64` (type 0 tile/1 entity/2
+  none, x/y/z/face after it), font `mc+0x188`, Gui `mc+0x18c` (numSlots
+  `+0xa3c`), biome name `Biome+0x28`, tile description id `Tile+0x58`.
 
 ### Vtables
 

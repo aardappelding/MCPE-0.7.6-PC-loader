@@ -58,9 +58,11 @@ find_package(ZLIB REQUIRED)
 add_executable(mcpe-loader
   src/loader/main.cpp
   src/loader/elf_patch.cpp
+  src/loader/hook.cpp
   src/loader/input.cpp
+  src/loader/overlay.cpp
   src/loader/platform.cpp
   src/loader/png.cpp)
 target_compile_options(mcpe-loader PRIVATE -Wall -Wextra)
-target_link_libraries(mcpe-loader PRIVATE SDL2::SDL2 ZLIB::ZLIB dl)
+target_link_libraries(mcpe-loader PRIVATE SDL2::SDL2 ZLIB::ZLIB -l:libGL.so.1 dl)
 add_dependencies(mcpe-loader ${ALL_SHIMS})
