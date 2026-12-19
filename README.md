@@ -1,4 +1,4 @@
-# MCPE 0.7.6 PC port
+# MCPE 0.7.6 PC loader
 
 Runs the Android x86 build of Minecraft Pocket Edition 0.7.6 alpha on Linux
 by loading its `libminecraftpe.so` with a custom loader and shim libraries.
